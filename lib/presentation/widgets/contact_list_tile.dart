@@ -51,13 +51,11 @@ class ContactListTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (contact.syncStatus != SyncStatus.synced) ...[
-                          const SizedBox(width: 8),
-                          SyncStatusBadge(
-                            status: contact.syncStatus,
-                            compact: true,
-                          ),
-                        ],
+                        const SizedBox(width: 8),
+                        SyncStatusBadge(
+                          status: contact.syncStatus,
+                          compact: true,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),

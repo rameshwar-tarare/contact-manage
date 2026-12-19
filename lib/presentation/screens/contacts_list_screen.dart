@@ -27,6 +27,7 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
   @override
   void initState() {
     super.initState();
+    _searchController.text = ref.read(contactsListControllerProvider).rawQuery;
     _scrollController.addListener(_handleScroll);
   }
 
@@ -276,21 +277,29 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
           );
         }
 
+        final showFooter = !listState.isSearching ||
+            listState.searchHasMore ||
+            listState.isLoadingMore ||
+            listState.loadMoreError != null;
+
         return RefreshIndicator(
           onRefresh: () =>
               ref.read(contactsListControllerProvider.notifier).refresh(),
           child: ListView.separated(
+            key: const PageStorageKey<String>('contacts_list'),
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-            itemCount: contacts.length + (listState.isSearching ? 0 : 1),
+            itemCount: contacts.length + (showFooter ? 1 : 0),
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
               if (index == contacts.length) {
                 return LoadingFooter(
                   isLoading: listState.isLoadingMore,
                   errorMessage: listState.loadMoreError,
-                  hasMore: listState.hasMore,
+                  hasMore: listState.isSearching
+                      ? listState.searchHasMore
+                      : listState.hasMore,
                   onRetry: () => ref
                       .read(contactsListControllerProvider.notifier)
                       .loadNextPage(),

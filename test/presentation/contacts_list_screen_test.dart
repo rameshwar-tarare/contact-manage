@@ -144,6 +144,7 @@ void main() {
 
       expect(find.text('Emily Johnson'), findsOneWidget);
       expect(find.text('emily@example.com'), findsOneWidget);
+      expect(find.text('Synced'), findsOneWidget);
       expect(find.text('Pending'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

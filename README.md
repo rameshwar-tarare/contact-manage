@@ -2,7 +2,7 @@
 
 A production-structured, **offline-first** Contacts Manager app built in Flutter against the [DummyJSON Users API](https://dummyjson.com/docs/users). The local SQLite database is the **single source of truth**: the UI always reads reactively from local storage, and offline mutations are queued, coalesced, and synced automatically with exponential backoff when connectivity returns.
 
-- **GitHub:** https://github.com/rameshwar-tarare
+- **GitHub:** https://github.com/rameshwar-tarare/contact-manage
 - **Flutter Version:** `3.38.8` (channel `stable`, revision `bd7a4a6b5576630823ca44e3e684c53aa1a0f46`)
 - **Dart SDK:** `3.10.7` (DevTools `2.51.1`)
 
@@ -111,6 +111,7 @@ All queue mutations execute atomically per `contact_id`:
 - **Edit → Edit (offline):** Coalesced into a single `update` operation with the latest payload.
 - **Edit → Delete (offline):** Replaces any pending/failed `update` with a single `delete` operation and immediately sets `is_deleted = 1` (optimistic removal).
 - **Delete Tombstones:** After a remote `DELETE` succeeds, a synced tombstone (`is_deleted = 1, sync_status = 'synced'`) is retained locally so pull-to-refresh won't resurrect contacts deleted against DummyJSON's simulated API.
+- **Edited Remote Records:** Once a server-fetched contact is edited locally, `is_local_only = 1` prevents `refreshContactDetail`, pull-to-refresh, or search sync from overwriting your local edit with DummyJSON's unmodified simulated response.
 
 ### 4. Automatic Flush & Exponential Backoff
 - `SyncEngine` listens to `ConnectivityService.onConnectivityChanged` and triggers a single-flight flush whenever the device transitions back online.
@@ -142,15 +143,15 @@ Single command to run all tests:
 flutter test --coverage
 ```
 
-**Latest results:** `38/38` tests passing, `flutter analyze` passing with `0` issues.
+**Latest results:** `44/44` tests passing, `flutter analyze` passing with `0` issues.
 
 | Layer | Covered / Total Lines | Coverage |
 | --- | --- | --- |
-| `lib/data/` | 824 / 1264 | **65.2%** |
-| `lib/presentation/` | 507 / 776 | **65.3%** |
+| `lib/data/` | 891 / 1263 | **70.5%** |
+| `lib/presentation/` | 742 / 1039 | **71.4%** |
 | `lib/core/` | 63 / 111 | **56.8%** |
-| `lib/domain/` | 64 / 172 | **37.2%** |
-| **Total** | **1458 / 2323** | **62.8%** |
+| `lib/domain/` | 76 / 172 | **44.2%** |
+| **Total** | **1772 / 2585** | **68.5%** |
 
 Test suites included:
 - `test/core/validators_test.dart` — name/email/phone validators, `splitFullName`, Unicode/emoji `extractInitials`
@@ -160,16 +161,18 @@ Test suites included:
 - `test/data/sync_engine_test.dart` — automatic reconnect flush & manual retry
 - `test/data/web_contact_local_datasource_test.dart` — Web fallback coalescing & dirty merge guard
 - `test/presentation/navigation_provider_test.dart` — provider-based navigation stack push/pop/goHome
-- `test/presentation/contacts_list_screen_test.dart` — offline empty state, long Unicode names at 360×740 / 1.5× scale, debounced search
+- `test/presentation/contacts_list_screen_test.dart` — offline empty state, long Unicode names at 360×740 / 1.5× scale, per-row `Synced`/`Pending` badges, debounced search
+- `test/presentation/contact_detail_screen_test.dart` — full details view, delete confirmation dialog, optimistic removal & back navigation
 - `test/presentation/contact_form_screen_test.dart` — inline validation messages & double-tap Save guard
+- `test/presentation/sync_queue_screen_test.dart` — empty state, failed operation details & manual retry
 
 ---
 
 ## Completed, Skipped & Assumptions
 
 ### Completed
-- Must-have: Paginated infinite-scroll list, loading footer, graceful missing fields, pull-to-refresh, distinct initial loading / loaded / empty / error states.
-- Must-have: Debounced search (350ms) with stale-response cancellation + offline local DB search.
+- Must-have: Paginated infinite-scroll list (including warm-start `nextSkip` preservation), loading footer, graceful missing fields, pull-to-refresh, distinct initial loading / loaded / empty / error states, and per-row `Synced` / `Pending` / `Failed` badges.
+- Must-have: Debounced search (350ms) with stale-response cancellation, remote search pagination, preserved query/scroll position across navigation, and offline local DB search.
 - Must-have: Contact detail screen, validated create/edit form (double-tap protected), optimistic delete with confirmation dialog.
 - Must-have: Offline-first SQLite source of truth, pending/failed sync queue, automatic reconnect flush, exponential backoff, conflict coalescing, sync queue screen.
 - Must-have: Layered architecture, repository interface, Riverpod DI, Dio with timeouts, immutable models, `go_router`, unit & widget tests, clean Git history.

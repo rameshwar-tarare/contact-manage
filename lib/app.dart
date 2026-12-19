@@ -28,6 +28,9 @@ class ContactsManagerApp extends ConsumerWidget {
 }
 
 /// Renders the active screen directly from [navigationProvider] state.
+///
+/// Keeps [ContactsListScreen] mounted underneath pushed pages so search text
+/// and scroll position are preserved when returning from detail/form/sync.
 class _ProviderNavigationHost extends ConsumerWidget {
   const _ProviderNavigationHost();
 
@@ -36,9 +39,10 @@ class _ProviderNavigationHost extends ConsumerWidget {
     final stack = ref.watch(navigationProvider);
     final currentPage = stack.isEmpty ? const ContactsListPage() : stack.last;
     final canPop = stack.length > 1;
+    final isShowingList = currentPage is ContactsListPage;
 
-    final screen = switch (currentPage) {
-      ContactsListPage() => const ContactsListScreen(),
+    final Widget? overlayScreen = switch (currentPage) {
+      ContactsListPage() => null,
       ContactDetailPage(:final contactId) => ContactDetailScreen(
         key: ValueKey('detail-$contactId'),
         contactId: contactId,
@@ -57,7 +61,21 @@ class _ProviderNavigationHost extends ConsumerWidget {
           ref.read(navigationProvider.notifier).pop();
         }
       },
-      child: screen,
+      child: Stack(
+        children: [
+          Offstage(
+            offstage: !isShowingList,
+            child: TickerMode(
+              enabled: isShowingList,
+              child: IgnorePointer(
+                ignoring: !isShowingList,
+                child: const ContactsListScreen(),
+              ),
+            ),
+          ),
+          ?overlayScreen,
+        ],
+      ),
     );
   }
 }

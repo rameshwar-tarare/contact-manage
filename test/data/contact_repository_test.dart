@@ -535,5 +535,29 @@ void main() {
       expect(flush.remaining, 1);
       verify(() => remoteDs.createUser(any())).called(1);
     });
+
+    test('online delete failure stays soft-deleted locally and retries cleanly', () async {
+      await localDs.upsertRemoteContacts([
+        _remoteContact(12, firstName: 'Delete', lastName: 'Later'),
+      ]);
+      when(
+        () => remoteDs.deleteUser(12),
+      ).thenThrow(const ServerException('Server down', statusCode: 500));
+
+      final result = await repository.deleteContact(12);
+      expect(result.queuedOffline, isTrue);
+      expect(await repository.watchContacts().first, isEmpty);
+
+      final failedOps = await localDs.getSyncOperations();
+      expect(failedOps.length, 1);
+      expect(failedOps.first.type, SyncOperationType.delete);
+      expect(failedOps.first.status, SyncQueueStatus.failed);
+
+      when(() => remoteDs.deleteUser(12)).thenAnswer((_) async {});
+      final retried = await repository.retryFailedSync();
+      expect(retried.succeeded, 1);
+      expect(retried.remaining, 0);
+      expect(await repository.watchContacts().first, isEmpty);
+    });
   });
 }

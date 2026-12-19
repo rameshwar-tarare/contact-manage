@@ -21,6 +21,8 @@ class ContactsListState extends Equatable {
     this.isSearchingRemote = false,
     this.hasMore = true,
     this.nextSkip = 0,
+    this.searchHasMore = false,
+    this.searchNextSkip = 0,
     this.initialError,
     this.loadMoreError,
     this.transientError,
@@ -35,6 +37,8 @@ class ContactsListState extends Equatable {
   final bool isSearchingRemote;
   final bool hasMore;
   final int nextSkip;
+  final bool searchHasMore;
+  final int searchNextSkip;
   final String? initialError;
   final String? loadMoreError;
   final String? transientError;
@@ -51,6 +55,8 @@ class ContactsListState extends Equatable {
     bool? isSearchingRemote,
     bool? hasMore,
     int? nextSkip,
+    bool? searchHasMore,
+    int? searchNextSkip,
     String? initialError,
     bool clearInitialError = false,
     String? loadMoreError,
@@ -68,6 +74,8 @@ class ContactsListState extends Equatable {
       isSearchingRemote: isSearchingRemote ?? this.isSearchingRemote,
       hasMore: hasMore ?? this.hasMore,
       nextSkip: nextSkip ?? this.nextSkip,
+      searchHasMore: searchHasMore ?? this.searchHasMore,
+      searchNextSkip: searchNextSkip ?? this.searchNextSkip,
       initialError: clearInitialError
           ? null
           : (initialError ?? this.initialError),
@@ -91,6 +99,8 @@ class ContactsListState extends Equatable {
     isSearchingRemote,
     hasMore,
     nextSkip,
+    searchHasMore,
+    searchNextSkip,
     initialError,
     loadMoreError,
     transientError,
@@ -141,19 +151,31 @@ class ContactsListController extends Notifier<ContactsListState> {
     final hasCache = await repo.hasCachedContacts();
 
     if (hasCache) {
+      final cached = await repo.watchContacts().first;
+      final cachedRemoteCount = cached.where((c) => c.id > 0).length;
+      final initialSkip = cachedRemoteCount > contactsPageSize
+          ? cachedRemoteCount
+          : contactsPageSize;
+
       // Show cached contacts immediately; refresh page 1 quietly in background.
       state = state.copyWith(
         isInitialLoading: false,
         clearInitialError: true,
-        nextSkip: contactsPageSize,
+        nextSkip: initialSkip,
       );
       final result = await ref
           .read(refreshContactsUseCaseProvider)
           .call(limit: contactsPageSize);
       if (result.isSuccess) {
+        final effectiveSkip = initialSkip > result.fetchedCount
+            ? initialSkip
+            : result.fetchedCount;
+        final hasMoreAfterRefresh = result.totalRemote > 0
+            ? effectiveSkip < result.totalRemote
+            : result.hasMore;
         state = state.copyWith(
-          hasMore: result.hasMore,
-          nextSkip: result.fetchedCount,
+          hasMore: hasMoreAfterRefresh,
+          nextSkip: effectiveSkip,
           clearTransientError: true,
         );
       }
@@ -224,13 +246,49 @@ class ContactsListController extends Notifier<ContactsListState> {
   }
 
   Future<void> loadNextPage() async {
-    if (state.isSearching ||
-        state.isInitialLoading ||
-        state.isRefreshing ||
-        state.isLoadingMore ||
-        !state.hasMore) {
+    if (state.isInitialLoading || state.isRefreshing || state.isLoadingMore) {
       return;
     }
+
+    if (state.isSearching) {
+      if (!state.searchHasMore) return;
+      final query = state.debouncedQuery;
+      final requestId = ++_searchRequestId;
+      final cancelToken = CancelToken();
+      _searchCancelToken = cancelToken;
+
+      state = state.copyWith(isLoadingMore: true, clearLoadMoreError: true);
+      final result = await ref
+          .read(syncSearchContactsUseCaseProvider)
+          .call(
+            query: query,
+            limit: contactsPageSize,
+            skip: state.searchNextSkip,
+            cancelToken: cancelToken,
+          );
+
+      if (requestId != _searchRequestId || cancelToken.isCancelled) {
+        return;
+      }
+
+      if (result.isSuccess) {
+        state = state.copyWith(
+          isLoadingMore: false,
+          searchHasMore: result.hasMore,
+          searchNextSkip: state.searchNextSkip + result.fetchedCount,
+          clearLoadMoreError: true,
+        );
+      } else {
+        state = state.copyWith(
+          isLoadingMore: false,
+          loadMoreError:
+              result.failure?.message ?? 'Could not load more search results.',
+        );
+      }
+      return;
+    }
+
+    if (!state.hasMore) return;
 
     state = state.copyWith(isLoadingMore: true, clearLoadMoreError: true);
     final result = await ref
@@ -267,13 +325,22 @@ class ContactsListController extends Notifier<ContactsListState> {
       state = state.copyWith(
         debouncedQuery: '',
         isSearchingRemote: false,
+        isLoadingMore: false,
+        searchHasMore: false,
+        searchNextSkip: 0,
+        clearLoadMoreError: true,
         clearTransientError: true,
       );
       return;
     }
 
     _debounceTimer = Timer(searchDebounceDuration, () {
-      state = state.copyWith(debouncedQuery: trimmed);
+      state = state.copyWith(
+        debouncedQuery: trimmed,
+        searchHasMore: false,
+        searchNextSkip: 0,
+        clearLoadMoreError: true,
+      );
       unawaited(_performRemoteSearch(trimmed));
     });
   }
@@ -312,6 +379,8 @@ class ContactsListController extends Notifier<ContactsListState> {
 
     state = state.copyWith(
       isSearchingRemote: false,
+      searchHasMore: result.isSuccess ? result.hasMore : false,
+      searchNextSkip: result.isSuccess ? result.fetchedCount : 0,
       transientError: result.failure?.message,
       clearTransientError: result.failure == null,
     );
