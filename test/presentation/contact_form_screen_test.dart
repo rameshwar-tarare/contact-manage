@@ -73,7 +73,7 @@ void main() {
     expect(find.text('Name must be at least 2 characters.'), findsOneWidget);
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     expect(
-      find.text('Enter a valid phone number (10–15 digits).'),
+      find.text('Enter a valid Indian mobile number (e.g. +91 9876543210).'),
       findsOneWidget,
     );
     verifyNever(() => repo.createContact(any()));
@@ -98,7 +98,7 @@ void main() {
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Phone *'),
-      '+1 555-123-4567',
+      '+91 9876543210',
     );
 
     final saveButton = find.text('Create contact');
@@ -119,7 +119,7 @@ void main() {
           firstName: 'Jane',
           lastName: 'Doe',
           email: 'jane@example.com',
-          phone: '+1 555-123-4567',
+          phone: '+91 9876543210',
           updatedAt: DateTime.utc(2026, 1, 1),
         ),
         queuedOffline: true,

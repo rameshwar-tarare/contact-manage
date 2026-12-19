@@ -228,14 +228,14 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
                         enabled: !formState.isSubmitting,
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                            RegExp(r'[+\d\s().\-]'),
+                            RegExp(r'[+\d\s\-]'),
                           ),
-                          LengthLimitingTextInputFormatter(20),
+                          LengthLimitingTextInputFormatter(14),
                         ],
                         decoration: const InputDecoration(
                           labelText: 'Phone *',
-                          hintText: 'e.g. +1 555-019-2834 or 9876543210',
-                          helperText: '10–15 digits (optional leading +)',
+                          hintText: 'e.g. +91 9876543210 or 9876543210',
+                          helperText: '10-digit Indian mobile number (optional +91)',
                           prefixIcon: Icon(Icons.phone_outlined),
                         ),
                         validator: ContactValidators.validatePhone,

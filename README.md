@@ -185,6 +185,6 @@ Test suites included:
 - **Golden tests:** Skipped in favor of focused widget tests covering offline state, overflow/text scaling, debounce, validation, and double-tap protection.
 
 ### Assumptions
-- Phone validation allows digits, spaces, dots, hyphens, matched parentheses, and a single optional leading `+` with 10–15 digits total (rejecting repeated-digit placeholders such as `0000000000` and malformed separators like `--`).
+- Phone validation enforces Indian mobile numbers via `RegExp(r'^(?:\+91[\s-]?)?[6-9][0-9]{9}$')` (10 digits starting with 6–9, with an optional `+91` prefix and single space or hyphen).
 - Full name is split on whitespace into `firstName` and `lastName` (preserving multi-word surnames) when syncing with DummyJSON.
 - Contacts created locally do not include an avatar URL, so the UI renders rune-safe initials derived from the name.
