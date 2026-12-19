@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/sync_operation.dart';
 import '../providers/di_providers.dart';
+import '../providers/navigation_provider.dart';
 import '../widgets/state_views.dart';
 
 class SyncQueueScreen extends ConsumerWidget {
@@ -17,6 +18,11 @@ class SyncQueueScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => ref.read(navigationProvider.notifier).pop(),
+        ),
         title: const Text('Sync Queue'),
         actions: [
           TextButton.icon(

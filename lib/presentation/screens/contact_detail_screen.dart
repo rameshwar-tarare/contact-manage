@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../core/router/app_router.dart';
 import '../../domain/entities/contact.dart';
 import '../providers/di_providers.dart';
+import '../providers/navigation_provider.dart';
 import '../widgets/contact_avatar.dart';
 import '../widgets/delete_confirm_dialog.dart';
 import '../widgets/state_views.dart';
@@ -59,11 +58,7 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
           ),
         ),
       );
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.contacts);
-    }
+    ref.read(navigationProvider.notifier).pop();
   }
 
   @override
@@ -72,6 +67,11 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => ref.read(navigationProvider.notifier).pop(),
+        ),
         title: const Text('Contact Details'),
         actions: contactAsync.maybeWhen(
           data: (contact) => contact == null
@@ -81,7 +81,9 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                     tooltip: 'Edit contact',
                     onPressed: _isDeleting
                         ? null
-                        : () => context.push(AppRoutes.editContact(contact.id)),
+                        : () => ref
+                              .read(navigationProvider.notifier)
+                              .openEditForm(contact.id),
                     icon: const Icon(Icons.edit_outlined),
                   ),
                   IconButton(
@@ -110,7 +112,7 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
                 title: 'Contact not found',
                 message: 'This contact may have been deleted.',
                 actionLabel: 'Go back',
-                onAction: () => context.pop(),
+                onAction: () => ref.read(navigationProvider.notifier).pop(),
               );
             }
             return _DetailBody(contact: contact);

@@ -8,7 +8,6 @@ import 'package:contactmanager/presentation/screens/contact_form_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockContactRepository extends Mock implements ContactRepository {}
@@ -27,22 +26,11 @@ void main() {
   });
 
   Widget buildSubject() {
-    final router = GoRouter(
-      initialLocation: '/new',
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => const Scaffold(body: Text('Home')),
-        ),
-        GoRoute(
-          path: '/new',
-          builder: (_, _) => const ContactFormScreen(),
-        ),
-      ],
-    );
     return ProviderScope(
       overrides: [contactRepositoryProvider.overrideWithValue(repo)],
-      child: MaterialApp.router(routerConfig: router),
+      child: const MaterialApp(
+        home: ContactFormScreen(),
+      ),
     );
   }
 

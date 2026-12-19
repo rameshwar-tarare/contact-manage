@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +8,7 @@ import '../../core/network/dio_client.dart';
 import '../../data/datasources/app_database.dart';
 import '../../data/datasources/contact_local_datasource.dart';
 import '../../data/datasources/contact_remote_datasource.dart';
+import '../../data/datasources/web_contact_local_datasource.dart';
 import '../../data/repositories/contact_repository_impl.dart';
 import '../../data/services/sync_engine.dart';
 import '../../domain/entities/contact.dart';
@@ -41,9 +43,16 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
-final contactLocalDataSourceProvider = Provider<ContactLocalDataSource>(
-  (ref) => SqfliteContactLocalDataSource(ref.watch(appDatabaseProvider)),
-);
+final contactLocalDataSourceProvider = Provider<ContactLocalDataSource>((ref) {
+  if (kIsWeb) {
+    final webDs = WebContactLocalDataSource(ref.watch(sharedPreferencesProvider));
+    ref.onDispose(() {
+      webDs.dispose();
+    });
+    return webDs;
+  }
+  return SqfliteContactLocalDataSource(ref.watch(appDatabaseProvider));
+});
 
 final contactRemoteDataSourceProvider = Provider<ContactRemoteDataSource>(
   (ref) => DummyJsonContactRemoteDataSource(ref.watch(dioProvider)),

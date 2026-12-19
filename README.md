@@ -57,12 +57,11 @@ flowchart TD
 
 ```text
 lib/
-  app.dart                     # MaterialApp.router root
+  app.dart                     # MaterialApp root + provider-driven navigation host
   main.dart                    # Bootstraps SharedPreferences + ProviderScope
   core/
     error/                     # Typed AppException & domain Failure classes
     network/                   # Dio client (timeouts + error mapping) & ConnectivityService
-    router/                    # go_router routes (no ad-hoc Navigator string soup)
     theme/                     # Material 3 light & dark themes
     utils/                     # Field validators, name splitter, Unicode-safe initials
   domain/
@@ -70,12 +69,12 @@ lib/
     repositories/              # ContactRepository interface
     usecases/                  # Watch, Refresh, LoadMore, Search, Create, Update, Delete, Sync
   data/
-    datasources/               # AppDatabase, SqfliteContactLocalDataSource, DummyJsonContactRemoteDataSource
+    datasources/               # AppDatabase, SqfliteContactLocalDataSource, WebContactLocalDataSource, DummyJsonContactRemoteDataSource
     models/                    # Immutable ContactModel & SyncOperationModel (JSON + SQLite)
     repositories/              # Offline-first ContactRepositoryImpl
     services/                  # SyncEngine (reconnect listener + exponential backoff timer)
   presentation/
-    providers/                 # Riverpod DI graph, theme, debounced list, form guard
+    providers/                 # Riverpod DI graph, navigation stack, theme, debounced list, form guard
     screens/                   # ContactsList, ContactDetail, ContactForm, SyncQueue
     widgets/                   # Avatar, SyncStatusBadge, SyncStatusBanner, ListTile, states, dialogs
 ```
@@ -85,10 +84,10 @@ lib/
 ## Key Technical Decisions
 
 - **State Management & DI — Riverpod (`flutter_riverpod`):** Compile-safe dependency injection without global singletons, clean `StreamProvider` bindings for local database streams, and trivial provider overrides in unit and widget tests.
-- **Local Database — SQLite (`sqflite` + `sqflite_common_ffi` in tests):** Real relational database supporting indexed `LIKE` queries for offline search, atomic transactions across `contacts` and `sync_queue`, and deterministic in-memory unit tests on desktop/CI without code generation. `shared_preferences` is used **only** to persist the optional light/dark theme preference.
+- **Local Database — SQLite (`sqflite` + `sqflite_common_ffi` in tests):** Real relational database on Android/iOS supporting indexed `LIKE` queries for offline search, atomic transactions across `contacts` and `sync_queue`, and deterministic in-memory unit tests without code generation. On Flutter Web (where `sqflite` has no default `databaseFactory`), `di_providers.dart` swaps in `WebContactLocalDataSource` implementing the exact same `ContactLocalDataSource` interface via `SharedPreferences` JSON storage so Chrome runs immediately with full offline/sync behavior.
 - **Networking — `dio`:** Configured with explicit 10s connect/send/receive timeouts, `CancelToken` support for cancelling stale search requests, and exhaustive mapping of `DioException`s (including timeouts and cancellations) to typed exceptions/failures.
 - **Immutable Models — hand-written + `equatable`:** Fast builds, zero generated file bloat, full null-safety, and transparent JSON/SQLite mapping.
-- **Routing — `go_router`:** Declarative paths (`/`, `/contacts/new`, `/contacts/:id`, `/contacts/:id/edit`, `/sync`) with safe fallback via `context.canPop()` for deep links.
+- **Navigation — Riverpod state stack (`navigationProvider`):** Simple state-driven navigation using a sealed `AppPage` stack with `PopScope` back handling (no named route strings or `go_router` dependency).
 
 ---
 
@@ -143,15 +142,15 @@ Single command to run all tests:
 flutter test --coverage
 ```
 
-**Latest results:** `35/35` tests passing, `flutter analyze` passing with `0` issues.
+**Latest results:** `38/38` tests passing, `flutter analyze` passing with `0` issues.
 
 | Layer | Covered / Total Lines | Coverage |
 | --- | --- | --- |
-| `lib/data/` | 686 / 898 | **76.4%** |
-| `lib/presentation/` | 483 / 963 | **50.2%** |
-| `lib/core/` | 63 / 130 | **48.5%** |
-| `lib/domain/` | 39 / 172 | **22.7%** (mostly `copyWith` / `Equatable.props`) |
-| **Total** | **1271 / 2163** | **58.8%** |
+| `lib/data/` | 824 / 1264 | **65.2%** |
+| `lib/presentation/` | 507 / 776 | **65.3%** |
+| `lib/core/` | 63 / 111 | **56.8%** |
+| `lib/domain/` | 64 / 172 | **37.2%** |
+| **Total** | **1458 / 2323** | **62.8%** |
 
 Test suites included:
 - `test/core/validators_test.dart` — name/email/phone validators, `splitFullName`, Unicode/emoji `extractInitials`
@@ -159,6 +158,8 @@ Test suites included:
 - `test/data/contact_remote_datasource_test.dart` — mocked `Dio` pagination, timeouts, cancellation, CRUD endpoints
 - `test/data/contact_repository_test.dart` — real in-memory SQLite (`sqflite_common_ffi`) + mocked remote covering caching, offline first run, mid-pagination drop, search/sort, duplicate DummyJSON `209` ID safety, all conflict/ordering rules, exponential backoff, and mid-sync disconnect
 - `test/data/sync_engine_test.dart` — automatic reconnect flush & manual retry
+- `test/data/web_contact_local_datasource_test.dart` — Web fallback coalescing & dirty merge guard
+- `test/presentation/navigation_provider_test.dart` — provider-based navigation stack push/pop/goHome
 - `test/presentation/contacts_list_screen_test.dart` — offline empty state, long Unicode names at 360×740 / 1.5× scale, debounced search
 - `test/presentation/contact_form_screen_test.dart` — inline validation messages & double-tap Save guard
 
@@ -175,7 +176,8 @@ Test suites included:
 - Bonus completed: Persistent Light/Dark theme toggle, sort options (Default, Name A–Z, Name Z–A, City A–Z), GitHub Actions CI workflow (`.github/workflows/ci.yml`).
 
 ### Skipped / Known Issues
-- **Web SQLite:** `sqflite` targets Android/iOS (and desktop via `sqflite_common_ffi` in tests). Web would require adding `sqflite_common_ffi_web` + WASM SQLite assets.
+- **Web SQLite:** Android/iOS use `sqflite` SQLite; Flutter Web swaps in `WebContactLocalDataSource` (JSON persistence via `SharedPreferences`) so Chrome works without WASM worker setup.
+- **Routing:** Uses Riverpod state-driven navigation (`navigationProvider`) instead of `go_router` by explicit project choice.
 - **No server-side cursor pagination:** DummyJSON exposes `limit`/`skip` pagination rather than cursor/keyset tokens.
 - **Simulated API persistence:** DummyJSON does not persist `POST`/`PUT`/`DELETE` server-side; the app keeps local-only records and delete tombstones intentionally so refreshes behave consistently.
 - **Golden tests:** Skipped in favor of focused widget tests covering offline state, overflow/text scaling, debounce, validation, and double-tap protection.

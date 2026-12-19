@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../core/router/app_router.dart';
 import '../../core/utils/validators.dart';
 import '../../domain/entities/contact_results.dart';
 import '../providers/contact_form_provider.dart';
+import '../providers/navigation_provider.dart';
 
 class ContactFormScreen extends ConsumerStatefulWidget {
   const ContactFormScreen({super.key, this.contactId});
@@ -122,11 +121,7 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
           ),
         ),
       );
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.contacts);
-    }
+    ref.read(navigationProvider.notifier).pop();
   }
 
   @override
@@ -135,6 +130,11 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => ref.read(navigationProvider.notifier).pop(),
+        ),
         title: Text(widget.isEditing ? 'Edit Contact' : 'New Contact'),
       ),
       body: SafeArea(
@@ -148,7 +148,8 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
                     const Text('Contact not found.'),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: () => context.pop(),
+                      onPressed: () =>
+                          ref.read(navigationProvider.notifier).pop(),
                       child: const Text('Go back'),
                     ),
                   ],
