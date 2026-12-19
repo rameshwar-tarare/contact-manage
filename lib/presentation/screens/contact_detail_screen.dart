@@ -54,7 +54,7 @@ class _ContactDetailScreenState extends ConsumerState<ContactDetailScreen> {
         SnackBar(
           content: Text(
             result.queuedOffline
-                ? 'Deleted locally. Will sync when online.'
+                ? 'Deleted locally — queued to sync.'
                 : 'Contact deleted.',
           ),
         ),

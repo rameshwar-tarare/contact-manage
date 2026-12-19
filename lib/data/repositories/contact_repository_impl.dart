@@ -487,10 +487,19 @@ class ContactRepositoryImpl implements ContactRepository {
           now: now,
         );
       case SyncOperationType.update:
+        // Locally created contacts (negative PK) are not persisted by
+        // DummyJSON's simulated POST /users/add (which returns id 209), so
+        // sending PUT /users/209 would always fail with 404.
+        if (op.contactId < 0) {
+          await _local.markUpdateSynced(
+            localContactId: op.contactId,
+            operationId: op.id,
+            now: now,
+          );
+          return;
+        }
         final targetRemoteId = await _resolveRemoteId(op, decoded);
         if (targetRemoteId == null) {
-          // Local-only record without a remote ID yet; treat as synced once
-          // server has no corresponding remote entity.
           await _local.markUpdateSynced(
             localContactId: op.contactId,
             operationId: op.id,
@@ -507,9 +516,24 @@ class ContactRepositoryImpl implements ContactRepository {
           now: now,
         );
       case SyncOperationType.delete:
+        // Locally created contacts do not exist on DummyJSON's server (its
+        // simulated id 209 returns 404 on DELETE), so finalize locally.
+        if (op.contactId < 0) {
+          await _local.markDeleteSynced(
+            localContactId: op.contactId,
+            operationId: op.id,
+            now: now,
+          );
+          return;
+        }
         final targetRemoteId = await _resolveRemoteId(op, decoded);
         if (targetRemoteId != null && targetRemoteId > 0) {
-          await _remote.deleteUser(targetRemoteId);
+          try {
+            await _remote.deleteUser(targetRemoteId);
+          } on ServerException catch (e) {
+            // Treat 404 on DELETE as idempotent success (already removed).
+            if (e.statusCode != 404) rethrow;
+          }
         }
         await _local.markDeleteSynced(
           localContactId: op.contactId,

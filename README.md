@@ -144,7 +144,7 @@ Single command to run all tests:
 flutter test --coverage
 ```
 
-**Latest results:** `43/43` tests passing, `flutter analyze` passing with `0` issues.
+**Latest results:** `45/45` tests passing, `flutter analyze` passing with `0` issues.
 
 | Layer | Covered / Total Lines | Coverage |
 | --- | --- | --- |

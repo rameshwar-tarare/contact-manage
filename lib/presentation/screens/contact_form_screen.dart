@@ -116,7 +116,7 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
         SnackBar(
           content: Text(
             result.queuedOffline
-                ? 'Saved offline — queued to sync when online.'
+                ? 'Saved locally — queued to sync.'
                 : widget.isEditing
                 ? 'Contact updated and synced.'
                 : 'Contact created and synced.',

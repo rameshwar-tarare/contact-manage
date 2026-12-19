@@ -559,5 +559,68 @@ void main() {
       expect(retried.remaining, 0);
       expect(await repository.watchContacts().first, isEmpty);
     });
+
+    test(
+      'creating online then editing or deleting local contact avoids DummyJSON 209 404 failure',
+      () async {
+        when(() => remoteDs.createUser(any())).thenAnswer(
+          (_) async => _remoteContact(209, firstName: 'Ramesh', lastName: 'User'),
+        );
+        // Simulate DummyJSON returning 404 if PUT/DELETE /users/209 were called.
+        when(() => remoteDs.updateUser(209, any())).thenThrow(
+          const ServerException("User with id '209' not found", statusCode: 404),
+        );
+        when(() => remoteDs.deleteUser(209)).thenThrow(
+          const ServerException("User with id '209' not found", statusCode: 404),
+        );
+
+        final created = await repository.createContact(
+          const ContactInput(
+            fullName: 'Ramesh User',
+            email: 'ramesh@example.com',
+            phone: '+91 9876543210',
+          ),
+        );
+        expect(created.queuedOffline, isFalse);
+        expect(created.contact!.id, -1);
+        expect(created.contact!.remoteId, 209);
+
+        final edited = await repository.updateContact(
+          created.contact!.id,
+          const ContactInput(
+            fullName: 'Ramesh Edited',
+            email: 'ramesh@example.com',
+            phone: '+91 9876543210',
+          ),
+        );
+        expect(edited.queuedOffline, isFalse);
+        expect(edited.contact!.syncStatus, SyncStatus.synced);
+
+        final deleted = await repository.deleteContact(created.contact!.id);
+        expect(deleted.queuedOffline, isFalse);
+        expect(await repository.watchContacts().first, isEmpty);
+        expect(await localDs.getSyncOperations(), isEmpty);
+
+        verifyNever(() => remoteDs.updateUser(209, any()));
+        verifyNever(() => remoteDs.deleteUser(209));
+      },
+    );
+
+    test(
+      'delete returning 404 on a remote contact is treated as idempotent success',
+      () async {
+        await localDs.upsertRemoteContacts([
+          _remoteContact(15, firstName: 'Already', lastName: 'Gone'),
+        ]);
+        when(() => remoteDs.deleteUser(15)).thenThrow(
+          const ServerException('Not found', statusCode: 404),
+        );
+
+        final result = await repository.deleteContact(15);
+        expect(result.queuedOffline, isFalse);
+        expect(await repository.watchContacts().first, isEmpty);
+        expect(await localDs.getSyncOperations(), isEmpty);
+      },
+    );
   });
 }
