@@ -215,7 +215,9 @@ class _DetailBody extends StatelessWidget {
                         SyncStatusBadge(status: contact.syncStatus),
                         if (contact.isLocalOnly)
                           Chip(
-                            label: const Text('Local record'),
+                            label: Text(
+                              contact.id < 0 ? 'Local record' : 'Edited locally',
+                            ),
                             avatar: const Icon(Icons.smartphone, size: 16),
                             visualDensity: VisualDensity.compact,
                             side: BorderSide.none,

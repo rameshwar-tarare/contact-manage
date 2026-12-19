@@ -316,7 +316,7 @@ class ContactRepositoryImpl implements ContactRepository {
       university: existing.university,
       syncStatus: SyncStatus.pending,
       isDeleted: false,
-      isLocalOnly: existing.isLocalOnly,
+      isLocalOnly: true,
       updatedAt: now,
     );
 

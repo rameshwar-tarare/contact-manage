@@ -181,7 +181,8 @@ class SqfliteContactLocalDataSource implements ContactLocalDataSource {
       final db = await _appDatabase.database;
       final trimmed = query.trim().toLowerCase();
       final orderBy = switch (sort) {
-        ContactSortOption.defaultOrder => 'is_local_only DESC, id ASC',
+        ContactSortOption.defaultOrder =>
+          'CASE WHEN id < 0 THEN 0 ELSE 1 END ASC, id ASC',
         ContactSortOption.nameAsc => 'full_name_lower ASC, id ASC',
         ContactSortOption.nameDesc => 'full_name_lower DESC, id ASC',
         ContactSortOption.cityAsc =>
@@ -416,7 +417,9 @@ class SqfliteContactLocalDataSource implements ContactLocalDataSource {
           university: updatedContact.university,
           syncStatus: SyncStatus.pending,
           isDeleted: false,
-          isLocalOnly: updatedContact.isLocalOnly,
+          // Keep local edits protected from simulated DummyJSON GET responses
+          // that do not persist server-side PUT updates.
+          isLocalOnly: true,
           updatedAt: now.toUtc(),
         );
 

@@ -392,6 +392,63 @@ void main() {
         expect(stored.syncStatus, SyncStatus.pending);
       },
     );
+
+    test(
+      'synced local edit is NOT reverted by refreshContactDetail or pull-to-refresh',
+      () async {
+        await localDs.upsertRemoteContacts([
+          _remoteContact(
+            1,
+            firstName: 'Emily',
+            lastName: 'Johnson',
+            email: 'emily@example.com',
+            phone: '+1 555-000-0001',
+          ),
+        ]);
+
+        when(
+          () => remoteDs.updateUser(1, any()),
+        ).thenAnswer(
+          (_) async => _remoteContact(1, firstName: 'Emily', lastName: 'Updated'),
+        );
+        when(
+          () => remoteDs.fetchUserById(1),
+        ).thenAnswer(
+          (_) async => _remoteContact(1, firstName: 'Emily', lastName: 'Johnson'),
+        );
+        when(
+          () => remoteDs.fetchUsers(limit: 20, skip: 0),
+        ).thenAnswer(
+          (_) async => RemoteUsersPage(
+            users: [_remoteContact(1, firstName: 'Emily', lastName: 'Johnson')],
+            total: 1,
+            skip: 0,
+            limit: 20,
+          ),
+        );
+
+        final updated = await repository.updateContact(
+          1,
+          const ContactInput(
+            fullName: 'Emily Updated',
+            email: 'emily.updated@example.com',
+            phone: '+1 555-999-9999',
+          ),
+        );
+        expect(updated.queuedOffline, isFalse);
+        expect(updated.contact!.syncStatus, SyncStatus.synced);
+        expect(updated.contact!.fullName, 'Emily Updated');
+
+        // Reopening detail screen and refreshing list must keep Emily Updated.
+        await repository.refreshContactDetail(1);
+        await repository.refreshContacts(limit: 20);
+
+        final afterRefresh = await repository.getLocalContactById(1);
+        expect(afterRefresh!.fullName, 'Emily Updated');
+        expect(afterRefresh.email, 'emily.updated@example.com');
+        verifyNever(() => remoteDs.fetchUserById(1));
+      },
+    );
   });
 
   group('Exponential backoff & failure paths', () {

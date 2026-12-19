@@ -84,4 +84,38 @@ void main() {
     expect(stored!.firstName, 'Dirty');
     expect(stored.syncStatus, SyncStatus.pending);
   });
+
+  test('preserves edited remote contact even after marking update synced', () async {
+    final now = DateTime.utc(2026, 1, 1);
+    final remote = ContactModel(
+      id: 1,
+      remoteId: 1,
+      firstName: 'Emily',
+      lastName: 'Johnson',
+      email: 'emily@example.com',
+      phone: '+1 555-123-4567',
+      updatedAt: now,
+    );
+    await ds.upsertRemoteContacts([remote]);
+
+    final edit = await ds.updateLocalContactWithQueue(
+      updatedContact: ContactModel.fromEntity(
+        remote.toEntity().copyWith(firstName: 'EmilyEdited'),
+      ),
+      payloadJson: '{"firstName":"EmilyEdited"}',
+      now: now,
+    );
+    await ds.markUpdateSynced(
+      localContactId: 1,
+      operationId: edit.operation!.id,
+      now: now,
+    );
+
+    // DummyJSON still returns old name on subsequent GET.
+    await ds.upsertRemoteContactDetail(remote);
+    final stored = await ds.getContactById(1);
+    expect(stored!.firstName, 'EmilyEdited');
+    expect(stored.syncStatus, SyncStatus.synced);
+    expect(stored.isLocalOnly, isTrue);
+  });
 }

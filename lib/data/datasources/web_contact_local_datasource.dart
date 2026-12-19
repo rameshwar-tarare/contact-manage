@@ -167,7 +167,9 @@ class WebContactLocalDataSource implements ContactLocalDataSource {
     filtered.sort((a, b) {
       switch (sort) {
         case ContactSortOption.defaultOrder:
-          final localCmp = (b.isLocalOnly ? 1 : 0).compareTo(a.isLocalOnly ? 1 : 0);
+          final aNewLocal = a.id < 0 ? 0 : 1;
+          final bNewLocal = b.id < 0 ? 0 : 1;
+          final localCmp = aNewLocal.compareTo(bNewLocal);
           return localCmp != 0 ? localCmp : a.id.compareTo(b.id);
         case ContactSortOption.nameAsc:
           return '${a.firstName} ${a.lastName}'
@@ -316,7 +318,9 @@ class WebContactLocalDataSource implements ContactLocalDataSource {
       university: updatedContact.university,
       syncStatus: SyncStatus.pending,
       isDeleted: false,
-      isLocalOnly: updatedContact.isLocalOnly,
+      // Keep local edits protected from simulated DummyJSON GET responses
+      // that do not persist server-side PUT updates.
+      isLocalOnly: true,
       updatedAt: now.toUtc(),
     );
 
