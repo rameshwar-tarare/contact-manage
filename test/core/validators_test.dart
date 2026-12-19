@@ -39,12 +39,21 @@ void main() {
     test('rejects invalid phone numbers', () {
       expect(ContactValidators.validatePhone(''), isNotNull);
       expect(ContactValidators.validatePhone('12345'), isNotNull);
+      expect(ContactValidators.validatePhone('123456789'), isNotNull); // 9 digits
       expect(ContactValidators.validatePhone('abc-def-ghij'), isNotNull);
-      expect(ContactValidators.validatePhone('1' * 20), isNotNull);
+      expect(ContactValidators.validatePhone('1' * 16), isNotNull);
+      expect(ContactValidators.validatePhone('0000000000'), isNotNull);
+      expect(ContactValidators.validatePhone('9999999999'), isNotNull);
+      expect(ContactValidators.validatePhone('555+1234567'), isNotNull);
+      expect(ContactValidators.validatePhone('++15551234567'), isNotNull);
+      expect(ContactValidators.validatePhone('123--456--7890'), isNotNull);
+      expect(ContactValidators.validatePhone('(022 12345678'), isNotNull);
+      expect(ContactValidators.validatePhone('()9876543210'), isNotNull);
     });
 
     test('accepts valid phone formats', () {
       expect(ContactValidators.validatePhone('+1 555-019-2834'), isNull);
+      expect(ContactValidators.validatePhone('+81 965-431-3024'), isNull);
       expect(ContactValidators.validatePhone('(022) 1234.5678'), isNull);
       expect(ContactValidators.validatePhone('9876543210'), isNull);
     });

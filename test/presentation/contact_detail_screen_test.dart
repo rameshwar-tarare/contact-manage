@@ -3,11 +3,11 @@ import 'package:contactmanager/domain/entities/contact.dart';
 import 'package:contactmanager/domain/entities/contact_results.dart';
 import 'package:contactmanager/domain/repositories/contact_repository.dart';
 import 'package:contactmanager/presentation/providers/di_providers.dart';
-import 'package:contactmanager/presentation/providers/navigation_provider.dart';
 import 'package:contactmanager/presentation/screens/contact_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockContactRepository extends Mock implements ContactRepository {}
@@ -63,23 +63,30 @@ void main() {
         () => repo.deleteContact(7),
       ).thenAnswer((_) async => const MutationResult(queuedOffline: false));
 
-      final container = ProviderContainer(
-        overrides: [
-          contactRepositoryProvider.overrideWithValue(repo),
-          connectivityServiceProvider.overrideWithValue(FakeConnectivity()),
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('Contacts Home')),
+          ),
+          GoRoute(
+            path: '/contacts/7',
+            builder: (_, _) => const ContactDetailScreen(contactId: 7),
+          ),
         ],
       );
-      addTearDown(container.dispose);
-      container.read(navigationProvider.notifier).openDetail(7);
 
       await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            home: ContactDetailScreen(contactId: 7),
-          ),
+        ProviderScope(
+          overrides: [
+            contactRepositoryProvider.overrideWithValue(repo),
+            connectivityServiceProvider.overrideWithValue(FakeConnectivity()),
+          ],
+          child: MaterialApp.router(routerConfig: router),
         ),
       );
+      router.push('/contacts/7');
       await tester.pumpAndSettle();
 
       expect(find.text('Ada Lovelace'), findsOneWidget);
@@ -95,17 +102,14 @@ void main() {
       await tester.pumpAndSettle();
       verifyNever(() => repo.deleteContact(any()));
 
-      // Confirm deletion.
+      // Confirm deletion -> pops back to Contacts Home.
       await tester.tap(find.byTooltip('Delete contact'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
       verify(() => repo.deleteContact(7)).called(1);
-      expect(
-        container.read(navigationProvider),
-        const [ContactsListPage()],
-      );
+      expect(find.text('Contacts Home'), findsOneWidget);
     },
   );
 }

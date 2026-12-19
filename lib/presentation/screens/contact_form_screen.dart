@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/router/app_router.dart';
 import '../../core/utils/validators.dart';
 import '../../domain/entities/contact_results.dart';
 import '../providers/contact_form_provider.dart';
-import '../providers/navigation_provider.dart';
 
 class ContactFormScreen extends ConsumerStatefulWidget {
   const ContactFormScreen({super.key, this.contactId});
@@ -121,7 +123,11 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
           ),
         ),
       );
-    ref.read(navigationProvider.notifier).pop();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.contacts);
+    }
   }
 
   @override
@@ -130,11 +136,6 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => ref.read(navigationProvider.notifier).pop(),
-        ),
         title: Text(widget.isEditing ? 'Edit Contact' : 'New Contact'),
       ),
       body: SafeArea(
@@ -148,8 +149,13 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
                     const Text('Contact not found.'),
                     const SizedBox(height: 12),
                     FilledButton(
-                      onPressed: () =>
-                          ref.read(navigationProvider.notifier).pop(),
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(AppRoutes.contacts);
+                        }
+                      },
                       child: const Text('Go back'),
                     ),
                   ],
@@ -220,9 +226,16 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
                         enabled: !formState.isSubmitting,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                            RegExp(r'[+\d\s().\-]'),
+                          ),
+                          LengthLimitingTextInputFormatter(20),
+                        ],
                         decoration: const InputDecoration(
                           labelText: 'Phone *',
-                          hintText: 'e.g. +1 555-019-2834',
+                          hintText: 'e.g. +1 555-019-2834 or 9876543210',
+                          helperText: '10–15 digits (optional leading +)',
                           prefixIcon: Icon(Icons.phone_outlined),
                         ),
                         validator: ContactValidators.validatePhone,

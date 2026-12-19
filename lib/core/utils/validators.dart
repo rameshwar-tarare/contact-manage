@@ -7,7 +7,8 @@ class ContactValidators {
   );
 
   /// Allows optional leading `+`, digits, spaces, parentheses, dots, hyphens.
-  static final RegExp _phoneAllowedCharsRegex = RegExp(r'^[+\d\s().\-]+$');
+  static final RegExp _phoneAllowedCharsRegex = RegExp(r'^\+?[\d\s().\-]+$');
+  static final RegExp _consecutivePunctuationRegex = RegExp(r'[\-.]{2,}');
   static final RegExp _digitsOnlyRegex = RegExp(r'\d');
 
   static String? validateName(String? value) {
@@ -40,12 +41,27 @@ class ContactValidators {
     if (trimmed.isEmpty) {
       return 'Phone number is required.';
     }
-    if (!_phoneAllowedCharsRegex.hasMatch(trimmed)) {
-      return 'Phone number contains invalid characters.';
+    if (trimmed.contains('+') && !trimmed.startsWith('+')) {
+      return 'The + sign is only allowed at the start.';
     }
-    final digitCount = _digitsOnlyRegex.allMatches(trimmed).length;
-    if (digitCount < 7 || digitCount > 15) {
-      return 'Enter a valid phone number (7–15 digits).';
+    if (!_phoneAllowedCharsRegex.hasMatch(trimmed)) {
+      return 'Only digits, spaces, -, ., (), and a single leading + are allowed.';
+    }
+    if (_consecutivePunctuationRegex.hasMatch(trimmed)) {
+      return 'Enter a valid phone number without repeated separators.';
+    }
+    final openParens = '('.allMatches(trimmed).length;
+    final closeParens = ')'.allMatches(trimmed).length;
+    if (openParens != closeParens || trimmed.contains('()')) {
+      return 'Parentheses in phone number are not properly matched.';
+    }
+    final digits = _digitsOnlyRegex.allMatches(trimmed).map((m) => m.group(0)!).join();
+    if (digits.length < 10 || digits.length > 15) {
+      return 'Enter a valid phone number (10–15 digits).';
+    }
+    // Reject obvious placeholder numbers like 0000000000 or 1111111111.
+    if (digits.split('').toSet().length == 1) {
+      return 'Enter a real phone number, not repeated digits.';
     }
     return null;
   }

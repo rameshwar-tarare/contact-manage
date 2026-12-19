@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/router/app_router.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/entities/sync_operation.dart';
 import '../providers/contacts_list_provider.dart';
 import '../providers/di_providers.dart';
-import '../providers/navigation_provider.dart';
 import '../providers/theme_provider.dart';
 import '../widgets/contact_list_tile.dart';
 import '../widgets/state_views.dart';
@@ -107,7 +108,7 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
           ),
           IconButton(
             tooltip: 'Sync queue',
-            onPressed: () => ref.read(navigationProvider.notifier).openSyncQueue(),
+            onPressed: () => context.push(AppRoutes.syncQueue),
             icon: Badge(
               isLabelVisible: syncSummary.totalQueued > 0,
               label: Text('${syncSummary.totalQueued}'),
@@ -172,8 +173,7 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
             SyncStatusBanner(
               isOnline: isOnline,
               summary: syncSummary,
-              onViewQueue: () =>
-                  ref.read(navigationProvider.notifier).openSyncQueue(),
+              onViewQueue: () => context.push(AppRoutes.syncQueue),
               onRetry: () =>
                   unawaited(ref.read(syncEngineProvider).retryFailedNow()),
             ),
@@ -189,7 +189,7 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => ref.read(navigationProvider.notifier).openCreateForm(),
+        onPressed: () => context.push(AppRoutes.newContact),
         icon: const Icon(Icons.person_add_outlined),
         label: const Text('Add'),
       ),
@@ -232,8 +232,7 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
             onRetry: () =>
                 ref.read(contactsListControllerProvider.notifier).loadInitial(),
             secondaryActionLabel: 'Add offline',
-            onSecondaryAction: () =>
-                ref.read(navigationProvider.notifier).openCreateForm(),
+            onSecondaryAction: () => context.push(AppRoutes.newContact),
           );
         }
 
@@ -308,9 +307,7 @@ class _ContactsListScreenState extends ConsumerState<ContactsListScreen> {
               final contact = contacts[index];
               return ContactListTile(
                 contact: contact,
-                onTap: () => ref
-                    .read(navigationProvider.notifier)
-                    .openDetail(contact.id),
+                onTap: () => context.push(AppRoutes.contactDetail(contact.id)),
               );
             },
           ),

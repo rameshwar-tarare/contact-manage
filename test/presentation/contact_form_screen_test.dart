@@ -8,6 +8,7 @@ import 'package:contactmanager/presentation/screens/contact_form_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockContactRepository extends Mock implements ContactRepository {}
@@ -26,11 +27,22 @@ void main() {
   });
 
   Widget buildSubject() {
+    final router = GoRouter(
+      initialLocation: '/new',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('Home')),
+        ),
+        GoRoute(
+          path: '/new',
+          builder: (_, _) => const ContactFormScreen(),
+        ),
+      ],
+    );
     return ProviderScope(
       overrides: [contactRepositoryProvider.overrideWithValue(repo)],
-      child: const MaterialApp(
-        home: ContactFormScreen(),
-      ),
+      child: MaterialApp.router(routerConfig: router),
     );
   }
 
@@ -61,7 +73,7 @@ void main() {
     expect(find.text('Name must be at least 2 characters.'), findsOneWidget);
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     expect(
-      find.text('Enter a valid phone number (7–15 digits).'),
+      find.text('Enter a valid phone number (10–15 digits).'),
       findsOneWidget,
     );
     verifyNever(() => repo.createContact(any()));
